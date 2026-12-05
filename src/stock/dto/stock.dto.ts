@@ -11,6 +11,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { StockPool } from '@prisma/client';
 
 export class IntakeItemDto {
   @IsUUID()
@@ -24,6 +25,10 @@ export class IntakeItemDto {
   @Type(() => Number)
   @Min(0)
   unitCost: number;
+
+  @IsOptional()
+  @IsIn([StockPool.WHOLESALE, StockPool.RETAIL])
+  pool?: StockPool;
 }
 
 export class CreateIntakeDto {
@@ -69,4 +74,22 @@ export class AdjustStockDto {
   @IsString()
   @MinLength(3)
   reason: string;
+
+  @IsOptional()
+  @IsIn([StockPool.WHOLESALE, StockPool.RETAIL])
+  pool?: StockPool;
+}
+
+export class CreateTransferDto {
+  @IsUUID()
+  productId: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  packs: number;
+
+  @IsOptional()
+  @IsString()
+  note?: string;
 }

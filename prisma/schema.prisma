@@ -11,6 +11,7 @@ enum Role {
   SUPER_ADMIN
   ADMIN
   CASHIER
+  INVESTOR
 }
 
 enum SaleChannel {
@@ -39,6 +40,12 @@ enum StockMovementType {
   DAMAGE
   ADJUSTMENT
   VOID
+  TRANSFER
+}
+
+enum StockPool {
+  WHOLESALE
+  RETAIL
 }
 
 enum FileKind {
@@ -77,7 +84,24 @@ model User {
   damages          DamageReport[]
   intakes          StockIntake[]
   movements        StockMovement[]   @relation("MovementActor")
+  stockTransfers   StockTransfer[]
   customerPayments CustomerPayment[]
+  auditLogs        AuditLog[]
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName String
+  actorRole Role?
+  method    String
+  path      String
+  action    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
 }
 
 model StoreProfile {
@@ -157,9 +181,12 @@ model Product {
   category        Category @relation(fields: [categoryId], references: [id])
   unit            String   @default("pcs")
   costPrice       Decimal  @default(0) @db.Decimal(12, 2)
+  retailCostPrice Decimal  @default(0) @db.Decimal(12, 2)
   retailPrice     Decimal  @db.Decimal(12, 2)
   wholesalePrice  Decimal  @db.Decimal(12, 2)
   wholesaleMinQty Int      @default(1)
+  packSize        Int      @default(1)
+  wholesaleOnHand Int      @default(0)
   quantityOnHand  Int      @default(0)
   reorderLevel    Int      @default(0)
   isActive        Boolean  @default(true)
@@ -171,6 +198,7 @@ model Product {
   movements   StockMovement[]
   damages     DamageReport[]
   intakeItems StockIntakeItem[]
+  transfers   StockTransfer[]
 
   @@index([categoryId])
   @@index([name])
@@ -219,9 +247,30 @@ model StockIntakeItem {
   product   Product      @relation(fields: [productId], references: [id])
   quantity  Int
   unitCost  Decimal      @db.Decimal(12, 2)
+  pool      StockPool    @default(RETAIL)
 
   @@index([intakeId])
   @@index([productId])
+}
+
+model StockTransfer {
+  id              String   @id @default(uuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id])
+  packs           Int
+  packSize        Int
+  units           Int
+  packCost        Decimal  @db.Decimal(12, 2)
+  packPrice       Decimal  @db.Decimal(12, 2)
+  wholesaleProfit Decimal  @db.Decimal(12, 2)
+  retailUnitCost  Decimal  @db.Decimal(12, 2)
+  note            String?
+  createdById     String
+  createdBy       User     @relation(fields: [createdById], references: [id])
+  createdAt       DateTime @default(now())
+
+  @@index([productId])
+  @@index([createdAt])
 }
 
 model StockMovement {
@@ -231,6 +280,7 @@ model StockMovement {
   type         StockMovementType
   quantity     Int
   balanceAfter Int
+  pool         StockPool         @default(RETAIL)
   note         String?
   referenceId  String?
   createdById  String?

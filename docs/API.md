@@ -40,21 +40,26 @@ Public.
 ```json
 {
   "accessToken": "<jwt>",
-  "user": { "id": "", "email": "", "fullName": "", "role": "SUPER_ADMIN" }
+  "user": { "id": "", "email": "", "fullName": "", "phone": null, "role": "SUPER_ADMIN" }
 }
 ```
 
-Roles: `SUPER_ADMIN`, `ADMIN`, `CASHIER`.
+Roles: `SUPER_ADMIN`, `ADMIN`, `CASHIER`, `INVESTOR`.
+
+An investor can sign in, read the sales overview, analytics, sales list, and the activity history, and can update their own name, phone, and password. Every other route returns 403. Cost price stays off their product view.
+
+`GET /activity` is for managers and investors. It lists changes and sign-ins: who, role, action, and when. It does not list ordinary page views. `from` and `to` filter the day, and the list is paged.
 
 ### GET /auth/me
 
-Current user. Same shape as `user` on login. Phone, active flag, and timestamps are not included.
+Current user. Same shape as `user` on login. The active flag and timestamps are not included.
 
 ```json
 {
   "id": "7c2a1e40-1b3d-4f8a-9c11-0a6e5d2b8f44",
   "email": "admin@mjmandelah.store",
   "fullName": "Super Admin",
+  "phone": "08000000000",
   "role": "SUPER_ADMIN"
 }
 ```
@@ -69,9 +74,19 @@ Current user. Same shape as `user` on login. Phone, active flag, and timestamps 
 { "updated": true }
 ```
 
+### PATCH /auth/profile
+
+Any signed-in user, including an investor. Email and role stay as the manager set them. Send either field, or both. An empty phone clears it.
+
+```json
+{ "fullName": "Ada Cashier", "phone": "08000000000" }
+```
+
+Response is the same shape as `GET /auth/me`.
+
 ## Users
 
-Manager only. An admin cannot create, edit, or disable a super admin.
+Manager only. An admin cannot create, edit, or disable a super admin. `role` may be `CASHIER`, `ADMIN`, `INVESTOR`, or, for a super admin, `SUPER_ADMIN`.
 
 ### POST /users
 
@@ -850,7 +865,7 @@ Voided sales are excluded. `series` has one point per bucket, including empty on
 
 Managers. Defaults to the current UTC day.
 
-Returns sales count, `retailTotal`, `wholesaleTotal`, returns, damaged units, `stockCostValue`, `stockRetailValue`, `lowStock`, and `recentSales`.
+Returns sales count, `retailTotal`, `wholesaleTotal`, returns, damaged units, `stockCostValue`, `stockRetailValue`, `lowStock`, and `recentSales`. `stockCostValue` is `null` for an investor.
 
 `from` in the response is the inclusive start. `to` is the exclusive end of the range, so a request for `2026-11-24` comes back with `to` at `2026-11-25T00:00:00.000Z`.
 

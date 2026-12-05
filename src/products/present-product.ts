@@ -19,6 +19,8 @@ export function presentProduct(product: ProductWithFiles, role: Role) {
     retailPrice: toMoney(product.retailPrice),
     wholesalePrice: toMoney(product.wholesalePrice),
     wholesaleMinQty: product.wholesaleMinQty,
+    packSize: product.packSize,
+    wholesaleOnHand: product.wholesaleOnHand,
     quantityOnHand: product.quantityOnHand,
     reorderLevel: product.reorderLevel,
     isLowStock: product.reorderLevel > 0 && product.quantityOnHand <= product.reorderLevel,
@@ -31,8 +33,12 @@ export function presentProduct(product: ProductWithFiles, role: Role) {
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
-  if (role === Role.CASHIER) return base;
-  return { ...base, costPrice: toMoney(product.costPrice) };
+  if (role !== Role.SUPER_ADMIN && role !== Role.ADMIN) return base;
+  return {
+    ...base,
+    costPrice: toMoney(product.costPrice),
+    retailCostPrice: toMoney(product.retailCostPrice),
+  };
 }
 
 export const productInclude = {

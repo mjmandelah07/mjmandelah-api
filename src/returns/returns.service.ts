@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PaymentMethod, SaleStatus, StockMovementType } from '@prisma/client';
+import { PaymentMethod, SaleChannel, SaleStatus, StockMovementType, StockPool } from '@prisma/client';
 import { AuthUser } from '../common/auth-user';
 import { money, roundMoney, toMoney } from '../common/money';
 import { pageOf, paging, PageQueryDto } from '../common/page';
@@ -77,6 +77,7 @@ export class ReturnsService {
           productId: line.item.productId,
           quantity: line.quantity,
           type: StockMovementType.RETURN,
+          pool: sale.channel === SaleChannel.WHOLESALE ? StockPool.WHOLESALE : StockPool.RETAIL,
           referenceId: entry.id,
           createdById: actor.id,
           note: `Return ${sale.receiptNumber}`,

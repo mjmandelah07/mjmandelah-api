@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
-import { PaymentMethod, Prisma, SaleChannel, SaleStatus, StockMovementType } from '@prisma/client';
+import { PaymentMethod, Prisma, SaleChannel, SaleStatus, StockMovementType, StockPool } from '@prisma/client';
 import { createdAtRange } from '../common/dates';
 import { AuthUser } from '../common/auth-user';
 import { money, roundMoney, toMoney } from '../common/money';
@@ -41,7 +41,7 @@ export class SalesService {
       }
       if (dto.channel === SaleChannel.WHOLESALE && item.quantity < product.wholesaleMinQty) {
         throw new BadRequestException(
-          `${product.name} wholesale minimum is ${product.wholesaleMinQty} ${product.unit}`,
+          `${product.name} wholesale minimum is ${product.wholesaleMinQty} pack${product.wholesaleMinQty === 1 ? '' : 's'}`,
         );
       }
       const unitPrice =
@@ -109,6 +109,7 @@ export class SalesService {
           productId: line.product.id,
           quantity: -line.quantity,
           type: StockMovementType.SALE,
+          pool: dto.channel === SaleChannel.WHOLESALE ? StockPool.WHOLESALE : StockPool.RETAIL,
           referenceId: created.id,
           createdById: actor.id,
           note: receiptNumber,
@@ -176,6 +177,7 @@ export class SalesService {
           productId: item.productId,
           quantity: item.quantity,
           type: StockMovementType.VOID,
+          pool: existing.channel === SaleChannel.WHOLESALE ? StockPool.WHOLESALE : StockPool.RETAIL,
           referenceId: existing.id,
           createdById: actor.id,
           note: `Void ${existing.receiptNumber}`,

@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
+import { InvestorGuard } from './common/guards/investor.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { CustomersModule } from './customers/customers.module';
@@ -28,6 +30,7 @@ import { UsersModule } from './users/users.module';
     PrismaModule,
     UploadsModule,
     AuthModule,
+    AuditModule,
     UsersModule,
     CategoriesModule,
     SuppliersModule,
@@ -47,6 +50,7 @@ import { UsersModule } from './users/users.module';
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: InvestorGuard },
   ],
 })
 export class AppModule {}

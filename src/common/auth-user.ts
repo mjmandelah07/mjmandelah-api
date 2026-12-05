@@ -5,6 +5,7 @@ export type AuthUser = {
   id: string;
   email: string;
   fullName: string;
+  phone: string | null;
   role: Role;
 };
 

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { FileKind, Prisma, Role } from '@prisma/client';
+import { FileKind, Prisma, Role, StockPool } from '@prisma/client';
 import { AuthUser } from '../common/auth-user';
 import { money } from '../common/money';
 import { pageOf, paging } from '../common/page';
@@ -57,10 +57,11 @@ export class ProductsService {
             description: dto.description?.trim() || null,
             categoryId: dto.categoryId,
             unit: dto.unit?.trim() || 'pcs',
-            costPrice: money(dto.openingUnitCost ?? dto.costPrice ?? 0),
+            costPrice: money(dto.costPrice ?? 0),
             retailPrice: money(dto.retailPrice),
             wholesalePrice: money(dto.wholesalePrice),
             wholesaleMinQty: dto.wholesaleMinQty ?? 1,
+            packSize: dto.packSize ?? 1,
             reorderLevel: dto.reorderLevel ?? 0,
           },
         });
@@ -87,6 +88,7 @@ export class ProductsService {
                   productId: created.id,
                   quantity: opening,
                   unitCost: dto.openingUnitCost ?? dto.costPrice ?? 0,
+                  pool: dto.openingPool ?? StockPool.RETAIL,
                 },
               },
             },
@@ -107,6 +109,7 @@ export class ProductsService {
             productId: created.id,
             quantity: opening,
             unitCost: dto.openingUnitCost ?? dto.costPrice ?? 0,
+            pool: dto.openingPool ?? StockPool.RETAIL,
             referenceId: intake.id,
             createdById: actor.id,
             note: 'Opening stock',
@@ -168,6 +171,12 @@ export class ProductsService {
   async update(role: Role, id: string, dto: UpdateProductDto) {
     await this.get(role, id);
     if (dto.categoryId) await this.ensureCategory(dto.categoryId);
+    if (dto.packSize !== undefined) {
+      const current = await this.prisma.product.findUnique({ where: { id } });
+      if (current && (current.quantityOnHand > 0 || current.wholesaleOnHand > 0) && dto.packSize !== current.packSize) {
+        throw new BadRequestException('Pack size stays fixed while the product still has stock');
+      }
+    }
     try {
       const product = await this.prisma.product.update({
         where: { id },
@@ -181,6 +190,7 @@ export class ProductsService {
           retailPrice: dto.retailPrice === undefined ? undefined : money(dto.retailPrice),
           wholesalePrice: dto.wholesalePrice === undefined ? undefined : money(dto.wholesalePrice),
           wholesaleMinQty: dto.wholesaleMinQty,
+          packSize: dto.packSize,
           reorderLevel: dto.reorderLevel,
           isActive: dto.isActive,
         },

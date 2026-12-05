@@ -14,7 +14,7 @@ import { AuthUser, CurrentUser } from '../common/auth-user';
 import { PageQueryDto } from '../common/page';
 import { MANAGERS, Roles } from '../common/roles';
 import { asUploaded } from '../uploads/uploaded-image';
-import { AdjustStockDto, CreateIntakeDto } from './dto/stock.dto';
+import { AdjustStockDto, CreateIntakeDto, CreateTransferDto } from './dto/stock.dto';
 import { MovementQuery, StockLedgerService } from './stock-ledger.service';
 
 @ApiTags('stock')
@@ -54,5 +54,15 @@ export class StockController {
   @Post('adjustments')
   adjust(@CurrentUser() actor: AuthUser, @Body() dto: AdjustStockDto) {
     return this.ledger.adjust(actor, dto);
+  }
+
+  @Post('transfers')
+  transfer(@CurrentUser() actor: AuthUser, @Body() dto: CreateTransferDto) {
+    return this.ledger.transfer(actor, dto);
+  }
+
+  @Get('transfers')
+  transfers(@Query() query: PageQueryDto) {
+    return this.ledger.listTransfers(query);
   }
 }

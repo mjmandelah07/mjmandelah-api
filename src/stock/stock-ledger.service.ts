@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, StockMovementType } from '@prisma/client';
+import { Prisma, StockMovementType, StockPool } from '@prisma/client';
 import { IsOptional, IsUUID } from 'class-validator';
 import { AuthUser } from '../common/auth-user';
 import { toMoney } from '../common/money';
@@ -7,7 +7,7 @@ import { pageOf, paging, PageQueryDto } from '../common/page';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadedImage } from '../uploads/uploaded-image';
 import { CloudinaryService } from '../uploads/cloudinary.service';
-import { AdjustStockDto, CreateIntakeDto } from './dto/stock.dto';
+import { AdjustStockDto, CreateIntakeDto, CreateTransferDto } from './dto/stock.dto';
 import { StockService } from './stock.service';
 
 class MovementQuery extends PageQueryDto {
@@ -54,6 +54,7 @@ export class StockLedgerService {
                 productId: item.productId,
                 quantity: item.quantity,
                 unitCost: item.unitCost,
+                pool: item.pool ?? StockPool.RETAIL,
               })),
             },
           },
@@ -75,6 +76,7 @@ export class StockLedgerService {
             productId: item.productId,
             quantity: item.quantity,
             unitCost: item.unitCost,
+            pool: item.pool ?? StockPool.RETAIL,
             referenceId: intake.id,
             createdById: actor.id,
             note: dto.reference?.trim() || 'Stock intake',
@@ -118,6 +120,58 @@ export class StockLedgerService {
     );
   }
 
+  async transfer(actor: AuthUser, dto: CreateTransferDto) {
+    const transfer = await this.prisma.$transaction((tx) =>
+      this.stock.transfer(tx, {
+        productId: dto.productId,
+        packs: dto.packs,
+        createdById: actor.id,
+        note: dto.note,
+      }),
+    );
+    return {
+      id: transfer.id,
+      productId: transfer.productId,
+      packs: transfer.packs,
+      packSize: transfer.packSize,
+      units: transfer.units,
+      packCost: toMoney(transfer.packCost),
+      packPrice: toMoney(transfer.packPrice),
+      wholesaleProfit: toMoney(transfer.wholesaleProfit),
+      retailUnitCost: toMoney(transfer.retailUnitCost),
+      note: transfer.note,
+      createdAt: transfer.createdAt,
+    };
+  }
+
+  async listTransfers(query: PageQueryDto) {
+    const { page, pageSize, skip, take } = paging(query);
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.stockTransfer.findMany({
+        skip,
+        take,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          product: { select: { id: true, name: true, sku: true } },
+          createdBy: { select: { id: true, fullName: true } },
+        },
+      }),
+      this.prisma.stockTransfer.count(),
+    ]);
+    return pageOf(
+      rows.map((row) => ({
+        ...row,
+        packCost: toMoney(row.packCost),
+        packPrice: toMoney(row.packPrice),
+        wholesaleProfit: toMoney(row.wholesaleProfit),
+        retailUnitCost: toMoney(row.retailUnitCost),
+      })),
+      total,
+      page,
+      pageSize,
+    );
+  }
+
   async movements(query: MovementQuery) {
     const { page, pageSize, skip, take } = paging(query);
     const where: Prisma.StockMovementWhereInput = query.productId
@@ -142,16 +196,20 @@ export class StockLedgerService {
   async adjust(actor: AuthUser, dto: AdjustStockDto) {
     const signed = dto.direction === 'INCREASE' ? dto.quantity : -dto.quantity;
     return this.prisma.$transaction(async (tx) => {
+      const pool = dto.pool ?? StockPool.RETAIL;
       const product = await this.stock.apply(tx, {
         productId: dto.productId,
         quantity: signed,
         type: StockMovementType.ADJUSTMENT,
+        pool,
         note: dto.reason.trim(),
         createdById: actor.id,
       });
       return {
         productId: product.id,
         quantityOnHand: product.quantityOnHand,
+        wholesaleOnHand: product.wholesaleOnHand,
+        pool,
         direction: dto.direction,
         quantity: dto.quantity,
       };

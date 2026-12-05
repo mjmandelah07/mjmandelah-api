@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SaleChannel, SaleStatus } from '@prisma/client';
+import { Role, SaleChannel, SaleStatus } from '@prisma/client';
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { AuthUser } from '../common/auth-user';
 import { createdAtRange, todayRange } from '../common/dates';
@@ -28,7 +28,7 @@ export class AnalyticsQueryDto extends ReportQueryDto {
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async overview(query: ReportQueryDto) {
+  async overview(query: ReportQueryDto, role?: Role) {
     const range = createdAtRange(query.from, query.to) ?? todayRange();
     const saleWhere = { createdAt: range, status: { not: SaleStatus.VOID } };
     const [grouped, returns, damages, products, recent] = await Promise.all([
@@ -55,9 +55,12 @@ export class ReportsService {
           name: true,
           sku: true,
           quantityOnHand: true,
+          wholesaleOnHand: true,
           reorderLevel: true,
           costPrice: true,
+          retailCostPrice: true,
           retailPrice: true,
+          wholesalePrice: true,
         },
       }),
       this.prisma.sale.findMany({
@@ -91,8 +94,16 @@ export class ReportsService {
     let stockCost = 0;
     let stockRetail = 0;
     for (const product of products) {
-      stockCost = roundMoney(stockCost + product.quantityOnHand * toMoney(product.costPrice));
-      stockRetail = roundMoney(stockRetail + product.quantityOnHand * toMoney(product.retailPrice));
+      stockCost = roundMoney(
+        stockCost +
+          product.wholesaleOnHand * toMoney(product.costPrice) +
+          product.quantityOnHand * toMoney(product.retailCostPrice),
+      );
+      stockRetail = roundMoney(
+        stockRetail +
+          product.wholesaleOnHand * toMoney(product.wholesalePrice) +
+          product.quantityOnHand * toMoney(product.retailPrice),
+      );
     }
 
     return {
@@ -105,7 +116,7 @@ export class ReportsService {
       returnsTotal: toMoney(returns._sum.refundAmount ?? 0),
       damageCount: damages._count,
       damagedUnits: damages._sum.quantity ?? 0,
-      stockCostValue: stockCost,
+      stockCostValue: role === Role.SUPER_ADMIN || role === Role.ADMIN ? stockCost : null,
       stockRetailValue: stockRetail,
       lowStock,
       recentSales: recent.map((sale) => ({

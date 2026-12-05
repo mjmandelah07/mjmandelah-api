@@ -1,6 +1,8 @@
 import { Transform, Type } from 'class-transformer';
+import { StockPool } from '@prisma/client';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -59,8 +61,18 @@ export class CreateProductDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Min(1)
+  packSize?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
   @Min(0)
   reorderLevel?: number;
+
+  @IsOptional()
+  @IsIn([StockPool.WHOLESALE, StockPool.RETAIL])
+  openingPool?: StockPool;
 
   @IsOptional()
   @Type(() => Number)
@@ -117,6 +129,12 @@ export class UpdateProductDto {
   @IsInt()
   @Min(1)
   wholesaleMinQty?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  packSize?: number;
 
   @IsOptional()
   @Type(() => Number)
