@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { PageQueryDto } from '../../common/page';
 
 export class ProductQueryDto extends PageQueryDto {
@@ -28,4 +28,8 @@ export class ProductQueryDto extends PageQueryDto {
   @IsOptional()
   @IsString()
   sku?: string;
+
+  @IsOptional()
+  @IsIn(['WHOLESALE', 'RETAIL'])
+  store?: 'WHOLESALE' | 'RETAIL';
 }

@@ -240,8 +240,14 @@ export class ProductsService {
   async remove(id: string) {
     const product = await this.prisma.product.findUnique({ where: { id } });
     if (!product) throw new NotFoundException('Product not found');
-    const movements = await this.prisma.stockMovement.count({ where: { productId: id } });
-    if (movements > 0) {
+    const [movements, sales, intakes, damages, transfers] = await Promise.all([
+      this.prisma.stockMovement.count({ where: { productId: id } }),
+      this.prisma.saleItem.count({ where: { productId: id } }),
+      this.prisma.stockIntakeItem.count({ where: { productId: id } }),
+      this.prisma.damageReport.count({ where: { productId: id } }),
+      this.prisma.stockTransfer.count({ where: { productId: id } }),
+    ]);
+    if (movements + sales + intakes + damages + transfers > 0) {
       await this.prisma.product.update({ where: { id }, data: { isActive: false } });
       return { deactivated: true };
     }
@@ -274,6 +280,8 @@ export class ProductsService {
             ],
           }
         : {}),
+      ...(query.store === 'WHOLESALE' ? { wholesaleOnHand: { gt: 0 } } : {}),
+      ...(query.store === 'RETAIL' ? { quantityOnHand: { gt: 0 } } : {}),
     };
   }
 
